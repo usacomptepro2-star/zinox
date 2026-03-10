@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ball Blast Clone</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: Arial, sans-serif; }
+        canvas { display: block; background: #222; margin: 0 auto; border-left: 2px solid #444; border-right: 2px solid #444; }
+        #ui { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); color: white; text-align: center; pointer-events: none; }
+        .score { font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div class="score">Score: <span id="scoreVal">0</span></div>
+        <p>استخدم الأسهم أو الماوس للتحرك والإطلاق تلقائي</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreElement = document.getElementById('scoreVal');
+
+// إعدادات الشاشة
+canvas.width = Math.min(window.innerWidth, 500);
+canvas.height = window.innerHeight;
+
+let score = 0;
+let bullets = [];
+let rocks = [];
+let particles = [];
+let gameOver = false;
+
+// كائن المدفع
+const player = {
+    x: canvas.width / 2,
+    y: canvas.height - 50,
+    w: 40,
+    h: 40,
+    speed: 7
+};
+
+// كائن الصخور
+class Rock {
+    constructor(x, y, radius, health) {
+        this.x = x;
+        this.y = y;
+        this.radius = radius;
+        this.health = health;
+        this.maxHealth = health;
+        this.dx = (Math.random() - 0.5) * 4;
+        this.dy = -5; // دفعة للأعلى عند الظهور
+        this.gravity = 0.15;
+    }
+
+    draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${this.health * 5 % 360}, 70%, 50%)`;
+        ctx.fill();
+        ctx.closePath();
+        
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.fillText(this.health, this.x, this.y + 5);
+    }
+
+    update() {
+        if (this.x + this.radius > canvas.width || this.x - this.radius < 0) this.dx *= -1;
+        if (this.y + this.radius > canvas.height) this.dy = -8; // ارتداد من الأرض
+        
+        this.dy += this.gravity;
+        this.x += this.dx;
+        this.y += this.dy;
+        this.draw();
+    }
+}
+
+// التحكم (ماوس أو لمس)
+let mouseX = player.x;
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = e.clientX - rect.left;
+});
+
+function spawnRock() {
+    const radius = Math.random() * 30 + 20;
+    const health = Math.floor(Math.random() * 20) + 5;
+    rocks.push(new Rock(Math.random() * canvas.width, 100, radius, health));
+}
+
+function shoot() {
+    bullets.push({ x: player.x, y: player.y, r: 5, speed: 10 });
+}
+
+// حلقة اللعبة الأساسية
+function animate() {
+    if (gameOver) return alert("Game Over! Score: " + score);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // تحديث اللاعب
+    player.x += (mouseX - player.x) * 0.1; 
+    ctx.fillStyle = "#ffcc00";
+    ctx.fillRect(player.x - player.w/2, player.y, player.w, player.h);
+
+    // إطلاق الرصاص تلقائياً
+    if (Math.random() > 0.9) shoot();
+
+    // معالجة الرصاص
+    bullets.forEach((b, i) => {
+        b.y -= b.speed;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+        ctx.fillStyle = "red";
+        ctx.fill();
+        if (b.y < 0) bullets.splice(i, 1);
+    });
+
+    // معالجة الصخور
+    rocks.forEach((rock, ri) => {
+        rock.update();
+
+        // اصطدام الصخر باللاعب
+        const dist = Math.hypot(rock.x - player.x, rock.y - player.y);
+        if (dist < rock.radius + player.w/2) {
+            gameOver = true;
+            location.reload();
+        }
+
+        // اصطدام الرصاص بالصخور
+        bullets.forEach((bullet, bi) => {
+            const bDist = Math.hypot(rock.x - bullet.x, rock.y - bullet.y);
+            if (bDist < rock.radius) {
+                rock.health--;
+                bullets.splice(bi, 1);
+                score++;
+                scoreElement.innerText = score;
+
+                if (rock.health <= 0) {
+                    if (rock.radius > 15) { // تقسيم الصخرة لصخرتين أصغر
+                        rocks.push(new Rock(rock.x, rock.y, rock.radius/1.5, Math.floor(rock.maxHealth/2)));
+                        rocks.push(new Rock(rock.x, rock.y, rock.radius/1.5, Math.floor(rock.maxHealth/2)));
+                    }
+                    rocks.splice(ri, 1);
+                }
+            }
+        });
+    });
+
+    requestAnimationFrame(animate);
+}
+
+// ظهور الصخور بشكل دوري
+setInterval(spawnRock, 3000);
+animate();
+
+</script>
+</body>
+</html
